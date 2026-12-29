@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Last-Mile Recall · Offline medicine batch check</title>
+<meta name="description" content="Scan a medicine strip and check it offline against every CDSCO Not of Standard Quality / spurious batch alert.">
+<meta name="theme-color" content="#0f3d5e">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <img src="icon.svg" alt="" width="34" height="34">
+    <div><h1>Last-Mile Recall</h1><p data-i18n="tagline">Offline batch check for substandard medicines</p></div>
+  </div>
+  <select id="lang" aria-label="Language">
+    <option value="en">English</option>
+    <option value="hi">हिन्दी</option>
+    <option value="mr">मराठी</option>
+  </select>
+</header>
+
+<div class="status" id="status">
+  <span class="dot" id="netDot"></span><span id="netText">…</span>
+  <span class="sep">·</span><span id="ledgerText" data-i18n="loading">Loading ledger…</span>
+</div>
+
+<nav class="tabs">
+  <button class="tab active" data-tab="check" data-i18n="tabCheck">Check</button>
+  <button class="tab" data-tab="log" data-i18n="tabLog">Quarantine log <span id="logCount" class="pill">0</span></button>
+  <button class="tab" data-tab="about" data-i18n="tabAbout">How it works</button>
+</nav>
+
+<main>
+<section id="tab-check" class="panel active">
+  <div class="card">
+    <h2 data-i18n="scanTitle">Scan a pack</h2>
+    <p class="muted" data-i18n="scanHelp">Photograph the side with the batch number. Everything runs on this phone.</p>
+    <div class="row">
+      <label class="btn primary">
+        <input type="file" id="camera" accept="image/*" capture="environment" hidden>
+        <span data-i18n="scanBtn">📷 Scan with camera</span>
+      </label>
+      <label class="btn">
+        <input type="file" id="upload" accept="image/*" hidden>
+        <span data-i18n="uploadBtn">🖼️ Choose photo</span>
+      </label>
+    </div>
+    <div class="demo">
+      <span class="muted" data-i18n="demoTitle">Demo packs (mock labels):</span>
+      <div id="demoPacks" class="packs"></div>
+    </div>
+    <div id="progress" class="progress" hidden><div id="bar"></div><span id="progText"></span></div>
+    <img id="preview" class="preview" alt="" hidden>
+  </div>
+
+  <details class="card" id="manual">
+    <summary data-i18n="typeTitle">⌨️ Type it in instead</summary>
+    <form id="manualForm" class="form">
+      <label><span data-i18n="fBatch">Batch no.</span><input id="mBatch" required autocomplete="off" placeholder="e.g. CHPLT1346"></label>
+      <label><span data-i18n="fProduct">Product</span><input id="mProduct" autocomplete="off" placeholder="e.g. Telmisartan Tablets IP 40 mg"></label>
+      <label><span data-i18n="fMfr">Manufacturer</span><input id="mMfr" autocomplete="off" placeholder="e.g. Cureza Healthcare"></label>
+      <button class="btn primary" data-i18n="checkBtn">Check</button>
+    </form>
+  </details>
+
+  <div id="result" class="card result" hidden></div>
+</section>
+
+<section id="tab-log" class="panel">
+  <div class="card">
+    <h2 data-i18n="logTitle">Quarantine log</h2>
+    <p class="muted" data-i18n="logHelp">Packs you set aside. Show this to the drug inspector, or export it.</p>
+    <div id="logList"></div>
+    <div class="row"><button class="btn" id="exportLog" data-i18n="exportBtn">⬇️ Export CSV</button>
+    <button class="btn ghost" id="clearLog" data-i18n="clearBtn">Clear</button></div>
+  </div>
+</section>
+
+<section id="tab-about" class="panel">
+  <div class="card prose">
+    <h2>How it works</h2>
+    <ol>
+      <li><b>Ledger:</b> every CDSCO monthly NSQ / spurious alert since Jan 2019, parsed from PDF into one table and stored on the phone.</li>
+      <li><b>Read:</b> on-device OCR reads the batch no., product, manufacturer and dates from your photo. No image leaves the phone.</li>
+      <li><b>Match:</b> exact lookup first, then an OCR-aware search that treats look-alikes (O/0, I/1, S/5, B/8, Z/2, G/6) as near-equal and allows one slip.</li>
+      <li><b>Verdict:</b> a MATCH needs batch + product + manufacturer to agree. A batch number alone only gives NEAR MATCH.</li>
+    </ol>
+    <table class="legend">
+      <tr><td><span class="tag match">MATCH</span></td><td>This batch of this product is on a CDSCO alert. Do not sell or use it.</td></tr>
+      <tr><td><span class="tag near">NEAR MATCH</span></td><td>A very similar batch is flagged. Check the printed code and product by eye.</td></tr>
+      <tr><td><span class="tag none">NOT LISTED</span></td><td>Not on any alert we hold. <b>This does not mean the medicine is safe.</b></td></tr>
+    </table>
+    <p class="muted">Data: CDSCO monthly drug alerts (NSQ / spurious), Jan 2019 to Sep 2026. Built by Team Chole Bhature, Vishwakarma University, Pune, for INCURSION 2027 (FH-2). Prototype, not a medical device.</p>
+  </div>
+</section>
+</main>
+
+<footer class="foot" data-i18n="footer">NOT LISTED ≠ SAFE. This app only says whether a batch is on official CDSCO alert lists.</footer>
+
+<script src="vendor/tesseract/tesseract.min.js"></script>
+<script type="module" src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,12 @@
+{
+  "ledger_batches": 6954,
+  "ledger_months": "2019-01 to 2026-09",
+  "ocr_slip_tests": 1000,
+  "exact_lookup_recall_pct": 0.0,
+  "our_matcher_recall_pct": 99.8,
+  "our_matcher_full_match_pct": 94.4,
+  "unlisted_tests": 1000,
+  "false_alarm_any_flag_pct": 0.6,
+  "false_alarm_match_pct": 0.0,
+  "median_ms_per_check": 38.36
+}

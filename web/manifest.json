@@ -1,0 +1,11 @@
+{
+  "name": "Last-Mile Recall",
+  "short_name": "LM Recall",
+  "description": "Offline check of medicine batches against CDSCO NSQ / spurious alerts",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#eef2f5",
+  "theme_color": "#0f3d5e",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}
