@@ -1,0 +1,44 @@
+[
+ {
+  "id": "pack1",
+  "file": "demo/pack1.jpg",
+  "product": "Telmisartan Tablets IP 40 mg",
+  "batch": "CHPLT1346",
+  "expected": "flagged"
+ },
+ {
+  "id": "pack2",
+  "file": "demo/pack2.jpg",
+  "product": "Ursodeoxycholic Acid Tablets IP 300 mg",
+  "batch": "DT605068",
+  "expected": "flagged"
+ },
+ {
+  "id": "pack3",
+  "file": "demo/pack3.jpg",
+  "product": "Paracetamol Tablets IP 500 mg",
+  "batch": "PCT24117",
+  "expected": "unlisted"
+ },
+ {
+  "id": "pack4",
+  "file": "demo/pack4.jpg",
+  "product": "Cetirizine Tablets IP 10 mg",
+  "batch": "CTZ25102",
+  "expected": "unlisted"
+ },
+ {
+  "id": "pack5",
+  "file": "demo/pack5.jpg",
+  "product": "Amoxicillin Capsules IP 500 mg",
+  "batch": "AMX2409",
+  "expected": "unlisted"
+ },
+ {
+  "id": "pack6",
+  "file": "demo/pack6.jpg",
+  "product": "Ambroxol Hydrochloride Syrup",
+  "batch": "AS-6367",
+  "expected": "batch-only"
+ }
+]
