@@ -1,4 +1,4 @@
-import { Ledger, extractFields, ruleChecks, productHits } from "./matcher.js";
+import { Ledger, extractFields, ruleChecks, productHits, scanBrand } from "./matcher.js";
 
 const $ = (id) => document.getElementById(id);
 const I18N = {
@@ -7,7 +7,7 @@ const I18N = {
     online: "Online", offline: "Offline: works fully", ready: (n, v) => `${n.toLocaleString("en-IN")} flagged batches · alerts to ${v}`,
     tabCheck: "Check", tabLog: "Quarantine log", tabAbout: "How it works",
     scanTitle: "Scan a pack", scanHelp: "Photograph the side with the batch number. Everything runs on this phone.",
-    scanBtn: "📷 Scan with camera", uploadBtn: "🖼️ Choose photo", demoTitle: "Demo packs (mock labels):",
+    scanBtn: "📷 Scan with camera", uploadBtn: "🖼️ Choose photo", demoTitle: "Demo packs (mock labels + a real photo):",
     typeTitle: "⌨️ Type it in instead", fBatch: "Batch no.", fProduct: "Product", fMfr: "Manufacturer", checkBtn: "Check",
     logTitle: "Quarantine log", logHelp: "Packs you set aside. Show this to the drug inspector, or export it.",
     exportBtn: "⬇️ Export CSV", clearBtn: "Clear",
@@ -43,7 +43,7 @@ const I18N = {
     online: "ऑनलाइन", offline: "ऑफ़लाइन: पूरी तरह चलता है", ready: (n, v) => `${n.toLocaleString("en-IN")} फ़्लैग बैच · ${v} तक के अलर्ट`,
     tabCheck: "जाँचें", tabLog: "क्वारंटीन लॉग", tabAbout: "यह कैसे काम करता है",
     scanTitle: "पैक स्कैन करें", scanHelp: "बैच नंबर वाली साइड की फ़ोटो लें। सब कुछ इसी फ़ोन पर चलता है।",
-    scanBtn: "📷 कैमरे से स्कैन करें", uploadBtn: "🖼️ फ़ोटो चुनें", demoTitle: "डेमो पैक (नकली लेबल):",
+    scanBtn: "📷 कैमरे से स्कैन करें", uploadBtn: "🖼️ फ़ोटो चुनें", demoTitle: "डेमो पैक (नकली लेबल + एक असली फ़ोटो):",
     typeTitle: "⌨️ टाइप करके जाँचें", fBatch: "बैच नंबर", fProduct: "दवा का नाम", fMfr: "निर्माता", checkBtn: "जाँचें",
     logTitle: "क्वारंटीन लॉग", logHelp: "अलग रखे गए पैक। ड्रग इंस्पेक्टर को दिखाएँ या एक्सपोर्ट करें।",
     exportBtn: "⬇️ CSV एक्सपोर्ट", clearBtn: "साफ़ करें",
@@ -79,7 +79,7 @@ const I18N = {
     online: "ऑनलाइन", offline: "ऑफलाइन: पूर्ण चालते", ready: (n, v) => `${n.toLocaleString("en-IN")} फ्लॅग बॅच · ${v} पर्यंतचे अलर्ट`,
     tabCheck: "तपासा", tabLog: "क्वारंटाइन लॉग", tabAbout: "हे कसे काम करते",
     scanTitle: "पॅक स्कॅन करा", scanHelp: "बॅच नंबर असलेल्या बाजूचा फोटो घ्या. सर्व काही याच फोनवर चालते.",
-    scanBtn: "📷 कॅमेऱ्याने स्कॅन करा", uploadBtn: "🖼️ फोटो निवडा", demoTitle: "डेमो पॅक (नकली लेबल):",
+    scanBtn: "📷 कॅमेऱ्याने स्कॅन करा", uploadBtn: "🖼️ फोटो निवडा", demoTitle: "डेमो पॅक (नकली लेबल + एक खरा फोटो):",
     typeTitle: "⌨️ टाइप करून तपासा", fBatch: "बॅच नंबर", fProduct: "औषधाचे नाव", fMfr: "उत्पादक", checkBtn: "तपासा",
     logTitle: "क्वारंटाइन लॉग", logHelp: "बाजूला ठेवलेले पॅक. ड्रग इन्स्पेक्टरला दाखवा किंवा एक्सपोर्ट करा.",
     exportBtn: "⬇️ CSV एक्सपोर्ट", clearBtn: "साफ करा",
@@ -226,8 +226,10 @@ async function scanImage(src, rotate = 0) {
     }
   }
   progress(null);
-  const res = ledger.check(f.batch, text);
-  res.ocrText = text; res.fields = f; res.totalMs = performance.now() - t0; res.source = "scan";
+  const brand = scanBrand(ledger, text);        // e.g. "COLDRIF" even when OCR read "OOLDRIF"
+  const ctx = brand ? `${text}\n${brand}` : text;
+  const res = ledger.check(f.batch, ctx);
+  res.ctx = ctx; res.ocrText = text; res.fields = f; res.totalMs = performance.now() - t0; res.source = "scan";
   last = res; renderResult(res, true);
 }
 
@@ -293,10 +295,10 @@ function renderResult(res, speakNow = false) {
   if (res.ocrText) html += `<details><summary class="muted">OCR text</summary><pre class="ocr">${esc(res.ocrText)}</pre></details>`;
   el.innerHTML = html;
   $("recheck").onclick = () => {
-    const ctx = res.ocrText || `${res.fields.product}\n${res.fields.manufacturer}`;
+    const ctx = res.ctx || res.ocrText || `${res.fields.product}\n${res.fields.manufacturer}`;
     const r2 = ledger.check($("batchEdit").value, ctx);
     const fields = { ...res.fields, batch: r2.batch, batchHow: "typed" };
-    Object.assign(r2, { ocrText: res.ocrText, fields, source: res.source, totalMs: r2.ms, paid: res.paid });
+    Object.assign(r2, { ocrText: res.ocrText, ctx: res.ctx, fields, source: res.source, totalMs: r2.ms, paid: res.paid });
     last = r2; renderResult(r2, true);
   };
   $("sBtn").onclick = () => speak(res.verdict);
@@ -325,8 +327,11 @@ function renderExtras(res) {
   html += `</div>`;
   }
   if (res.verdict === "NOT LISTED" || !res.batch) {
-    const hits = f.product ? productHits(ledger, f.product, f.manufacturer || "", res.source === "scan") : [];
-    if (f.product) {
+    let query = f.product;
+    if (res.source === "scan") { const brand = scanBrand(ledger, res.ocrText || ""); if (brand) query = brand; }
+    // also tell the user which brand we spotted
+    const hits = query ? productHits(ledger, query, f.manufacturer || "", res.source === "scan") : [];
+    if (query) {
       html += `<div class="rules"><p class="rtitle">${esc(t("phTitle"))}</p>`;
       if (!hits.length) html += `<p class="muted">${esc(t("phNone"))}</p>`;
       else {
@@ -404,7 +409,7 @@ function toast(msg) {
 // ---------- demo packs ----------
 async function loadDemo() {
   const packs = await (await fetch("demo/packs.json")).json();
-  $("demoPacks").innerHTML = packs.map((p, i) => `<button data-src="${p.file}" title="${esc(p.product)}"><img src="${p.file}" alt="">Pack ${i + 1}</button>`).join("");
+  $("demoPacks").innerHTML = packs.map((p, i) => `<button data-src="${p.file}" title="${esc(p.product)}"><img src="${p.file}" alt="">${p.real ? "Real photo" : "Pack " + (i + 1)}</button>`).join("");
   $("demoPacks").querySelectorAll("button").forEach((b) => b.onclick = () => scanImage(b.dataset.src));
 }
 

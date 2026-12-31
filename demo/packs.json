@@ -54,5 +54,13 @@
   "product": "Paracetamol Tablets IP 650 mg",
   "batch": "T60093",
   "expected": "flagged"
+ },
+ {
+  "id": "pack9",
+  "file": "demo/pack9.jpg",
+  "product": "Coldrif Syrup (real photo)",
+  "batch": "SR-13 (not visible on front)",
+  "expected": "brand-flagged",
+  "real": true
  }
 ]

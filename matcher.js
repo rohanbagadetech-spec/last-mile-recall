@@ -101,8 +101,9 @@ export class Ledger {
       cands.sort((a, b) => (b.productOk + b.manufacturerOk) - (a.productOk + a.manufacturerOk) || a.distance - b.distance);
       const top = cands[0];
       const lookalikeOnly = canon(q) === top.row._c && top.distance <= 2 * LOOKALIKE_COST + 1e-9;
-      verdict = (top.distance === 0 || lookalikeOnly) && top.productOk && top.manufacturerOk && q.length > SHORT_CODE
-        ? "MATCH" : "NEAR MATCH";
+      // short codes (<= 4 chars, e.g. "SR13") need an exact hit; longer codes also accept look-alike swaps
+      const batchOk = q.length > SHORT_CODE ? (top.distance === 0 || lookalikeOnly) : top.distance === 0;
+      verdict = batchOk && top.productOk && top.manufacturerOk ? "MATCH" : "NEAR MATCH";
     }
     return { verdict, batch: q, candidates: cands.slice(0, 5), ms: performance.now() - t0 };
   }
@@ -230,12 +231,39 @@ export function ruleChecks(f, opts = {}) {
   return out;
 }
 
+// Brand spotting on a photo: words in the OCR text that are rare in the ledger (a brand like COLDRIF),
+// allowing one OCR slip ("OOLDRIF"). Returns the ledger's spelling, or "".
+export function scanBrand(ledger, text) {
+  if (!ledger._tokFreq) productHits(ledger, "X");
+  if (!ledger._rare) {
+    // rare words that are not just misspellings of common ones ("PARCETAMOL" is PARACETAMOL, not a brand)
+    const common = [...ledger._tokFreq].filter(([, n]) => n > 30).map(([t]) => t);
+    ledger._rare = [...ledger._tokFreq].filter(([t, n]) => n <= 30 && t.length >= 5 && !LOOKUP_SKIP.has(t) &&
+      !common.some((c) => Math.abs(c.length - t.length) <= 2 && weightedDistance(t, c, 2) <= 2)).map(([t]) => t);
+    ledger._rareSet = new Set(ledger._rare);
+  }
+  const found = new Set();
+  for (const w of new Set(tokens(text))) {
+    if (w.length < 5 || LOOKUP_SKIP.has(w)) continue;
+    if (ledger._rareSet.has(w)) { found.add(w); continue; }
+    if (ledger._tokFreq.has(w)) continue; // a known common word
+    if (w.length < 6) continue;
+    const hit = ledger._rare.find((r) => Math.abs(r.length - w.length) <= 1 && weightedDistance(w, r, 1) <= 1);
+    if (hit) found.add(hit);
+  }
+  return [...found].join(" ");
+}
+
 // Product look-up: other batches of the same product / brand that are on CDSCO alerts.
 // Used when the batch itself is NOT LISTED (or no batch was given), so a real pack still gets context.
 const LOOKUP_SKIP = new Set(("ORANGE LEMON MINT MENTHOL HONEY GINGER STRAWBERRY MANGO PINEAPPLE CHERRY FLAVOUR FLAVOURED FLAVOR " +
   "SUGAR FREE LOZENGES LOZENGE STRIP STRIPS PACK EACH CONTAINS COMPOSITION KEEP STORE CHILDREN REACH DOSAGE DIRECTED " +
   "PHYSICIAN SCHEDULE DRUG WARNING TAXES INCL ALL BATCH EXP MFD MFG PRICE").split(" "));
 export function productHits(ledger, product, manufacturer = "", strict = false) {
+  if (!ledger._tokFreq) {
+    ledger._tokFreq = new Map();
+    for (const r of ledger.rows) for (const t of new Set(tokens(r.product))) ledger._tokFreq.set(t, (ledger._tokFreq.get(t) || 0) + 1);
+  }
   const want = tokens(product).filter((t) => !LOOKUP_SKIP.has(t) && (!strict || t.length >= 5));
   if (!want.length) return [];
   const mt = tokens(manufacturer);
