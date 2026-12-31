@@ -127,12 +127,17 @@ function cleanBatch(v) {
 const looksLikeBatch = (v) => v.length >= 2 && v.length <= 16 && /[0-9]/.test(v) && !/^(19|20)\d\d$/.test(v);
 
 // "06/2025", "06-25", "JUN 2025", "JUN.25", "6/2025" -> { m, y }
+const DIGITISH = { O: "0", Q: "0", D: "0", I: "1", L: "1", "|": "1", Z: "2", S: "5", B: "8", G: "6", g: "9", "'": "" };
 export function parseMonthYear(s) {
   if (!s) return null;
-  const S = s.toUpperCase().replace(/[O]/g, (c, i, str) => (/\d/.test(str[i - 1] || "") || /\d/.test(str[i + 1] || "") ? "0" : c));
+  // OCR turns digits next to digits into look-alike letters ("APR.Z9", "2O28"): fix those first
+  let S = s.replace(/[OQDILZSBGg|](?=[0-9OQDILZSBGg|]*\d)|(?<=\d[0-9OQDILZSBGg|]*)[OQDILZSBGg|]/g, (c) => DIGITISH[c] ?? c).toUpperCase();
+  S = S.replace(/([A-Z]{3,5})[\.\-\/,\s']*([0-9OQDILZSBG]{2,4})\b/g, (m, mon, yr) => MONTHS[mon.slice(0, 3)] ? `${mon} ${yr.replace(/[A-Z]/g, (c) => DIGITISH[c] ?? c)}` : m);
   let m, y;
-  let r = S.match(/\b(0?[1-9]|1[0-2])\s*[\/\-\.\s]\s*(\d{4}|\d{2})\b/);
-  if (r) { m = +r[1]; y = +r[2]; }
+  S = S.replace(/\b[6896]([1-9])(?=\s*[\/\-\.]\s*(?:20)?\d{2}\b)/g, "0$1"); // "65/2028": OCR read the 0 as 6/8/9
+  let r = S.match(/\b(20\d{2})\s*[\/\-\.]\s*(0?[1-9]|1[0-2])\b/);
+  if (r) { y = +r[1]; m = +r[2]; }
+  else if ((r = S.match(/\b(0?[1-9]|1[0-2])\s*[\/\-\.\s]\s*(\d{4}|\d{2})\b/))) { m = +r[1]; y = +r[2]; }
   else if ((r = S.match(/\b(JAN|FEB|MAR|APR|MAY|JUNE?|JULY?|AUG|SEPT?|OCT|NOV|DEC)[A-Z]*\s*[\.\-\/,\s]?\s*(\d{4}|\d{2})\b/))) {
     m = MONTHS[r[1].slice(0, 3)] || MONTHS[r[1]]; y = +r[2];
   } else return null;
@@ -172,17 +177,18 @@ export function extractFields(text) {
       if (/LIC|M\.?R\.?P|PRICE|RS\.|₹|PIN|TEL|PH\b|WWW|@/i.test(l)) continue;
       for (const w of l.toUpperCase().split(/[\s,;:]+/)) {
         const v = cleanBatch(w);
-        if (v.length >= 5 && v.length <= 12 && /[A-Z]/.test(v) && /\d/.test(v) && !skip.test(v) && !/\//.test(v) && !parseMonthYear(v)) cands.push(v);
+        if (v.length >= 5 && v.length <= 12 && /[A-Z]/.test(v) && /\d/.test(v) && !skip.test(v) && !/\//.test(v) && !/^(EXP|MFD|MFG|MRP|USE|BEST)/.test(v) && !parseMonthYear(v)) cands.push(v);
       }
     }
     if (cands.length) { batch = cands.sort((a, b) => b.length - a.length)[0]; batchHow = "guess"; }
   }
 
   const NOT_LIC = String.raw`(?!\s*\.?\s*(?:Lic|L\.|by))`;
-  const mfgS = grab(new RegExp(String.raw`(?:(?<![A-Z])(?:Mfg|MFD|Mfd|MFG|Manufactur(?:ing|ed)|Mf|DOM|M\.D))` + NOT_LIC + String.raw`\.?\s*(?:Date|Dt|On)?\.?\s*[:.\-]?\s*([0-9A-Z]{1,4}\s*[\/\-\.\s,]{0,2}\s*\d{2,4})`, "i"));
-  const expS = grab(/(?:(?<![A-Z])(?:Exp(?:iry)?|EXP|Use\s*(?:before|by)|Best\s*before|E\.D))\.?\s*(?:Date|Dt)?\.?\s*[:.\-]?\s*([0-9A-Z]{1,4}\s*[\/\-\.\s,]{0,2}\s*\d{2,4})/i);
+  const mfgS = grab(new RegExp(String.raw`(?:(?<![A-Z])(?:Mfg|MFD|Mfd|MFG|Manufactur(?:ing|ed)|Mf|DOM|M\.D))` + NOT_LIC + String.raw`\.?\s*(?:Date|Dt|On)?\.?\s*[:.\-]?\s*([0-9A-Z]{1,4}\s*[\/\-\.\s,']{0,2}\s*[0-9ZSOIlgB]{2,4})`, "i"));
+  const expS = grab(/(?:(?<![A-Z])(?:Exp(?:iry)?|EXP|Use\s*(?:before|by)|Best\s*before|E\.D))\.?\s*(?:Date|Dt)?\.?\s*[:.\-]?\s*([0-9A-Z]{1,4}\s*[\/\-\.\s,']{0,2}\s*[0-9ZSOIlgB]{2,4})/i);
   const mfgD = parseMonthYear(mfgS), expD = parseMonthYear(expS);
-  const mrpS = grab(/(?:M\s*\.?\s*R\s*\.?\s*P|MRP|Max(?:imum)?\.?\s*Retail\s*Price)[^0-9\n]{0,25}(\d{1,5}(?:[.,]\d{1,2})?)/i);
+  const mrpRs = grab(/(?:M\s*\.?\s*R\s*\.?\s*P|MRP)[\s\S]{0,80}?(?:Rs\.?|₹|INR)\s*(\d{1,5}(?:[.,]\d{1,2})?)/i) || grab(/(?:Rs\.?|₹)\s*(\d{1,5}[.,]\d{2})\b/i);
+  const mrpS = mrpRs || grab(/(?:M\s*\.?\s*R\s*\.?\s*P|MRP|Max(?:imum)?\.?\s*Retail\s*Price)[^0-9\n]{0,25}(\d{1,5}(?:[.,]\d{1,2})?)/i);
   const licence = grab(/(?:Mfg\.?\s*Lic(?:ence|ense)?\.?|M\.?\s*L\.?|Lic(?:ence|ense)?\.?)\s*No\.?\s*[:.\-]?\s*([A-Z0-9][A-Z0-9\/\-\.]{2,25})/i);
   const manufacturer = grab(/(?:\bMfd\.?|\bManufactured|\bMfg\.?|\bMarketed|\bMkd\.?|\bMkt\.?|\bDistributed)\s*(?:by|By|BY)\s*[:.\-]?\s*([^\n]{3,70})/i)
     .replace(/\s*(At|at|AT)\s*:.*/, "");
@@ -226,8 +232,11 @@ export function ruleChecks(f, opts = {}) {
 
 // Product look-up: other batches of the same product / brand that are on CDSCO alerts.
 // Used when the batch itself is NOT LISTED (or no batch was given), so a real pack still gets context.
-export function productHits(ledger, product, manufacturer = "") {
-  const want = tokens(product);
+const LOOKUP_SKIP = new Set(("ORANGE LEMON MINT MENTHOL HONEY GINGER STRAWBERRY MANGO PINEAPPLE CHERRY FLAVOUR FLAVOURED FLAVOR " +
+  "SUGAR FREE LOZENGES LOZENGE STRIP STRIPS PACK EACH CONTAINS COMPOSITION KEEP STORE CHILDREN REACH DOSAGE DIRECTED " +
+  "PHYSICIAN SCHEDULE DRUG WARNING TAXES INCL ALL BATCH EXP MFD MFG PRICE").split(" "));
+export function productHits(ledger, product, manufacturer = "", strict = false) {
+  const want = tokens(product).filter((t) => !LOOKUP_SKIP.has(t) && (!strict || t.length >= 5));
   if (!want.length) return [];
   const mt = tokens(manufacturer);
   const hits = [];
@@ -243,7 +252,7 @@ export function productHits(ledger, product, manufacturer = "") {
     for (const t of W) if (have.has(t) || [...have].some((h) => h.length >= 5 && Math.abs(h.length - t.length) <= 1 && weightedDistance(t, h, 1) <= 1)) n++;
     if (!n) continue;
     const jac = n / (W.size + have.size - n);
-    if (n < Math.ceil(W.size * 0.6) || (jac < 0.34 && !rare)) continue;
+    if (n < Math.ceil(W.size * 0.6) || (jac < (strict ? 0.5 : 0.34) && !rare)) continue;
     const mOk = mt.length ? agrees(manufacturer, r.manufacturer) : false;
     hits.push({ row: r, score: jac + (mOk ? 1 : 0), mOk });
   }

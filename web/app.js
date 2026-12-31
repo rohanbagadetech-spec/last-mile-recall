@@ -325,7 +325,7 @@ function renderExtras(res) {
   html += `</div>`;
   }
   if (res.verdict === "NOT LISTED" || !res.batch) {
-    const hits = f.product ? productHits(ledger, f.product, f.manufacturer || "") : [];
+    const hits = f.product ? productHits(ledger, f.product, f.manufacturer || "", res.source === "scan") : [];
     if (f.product) {
       html += `<div class="rules"><p class="rtitle">${esc(t("phTitle"))}</p>`;
       if (!hits.length) html += `<p class="muted">${esc(t("phNone"))}</p>`;
