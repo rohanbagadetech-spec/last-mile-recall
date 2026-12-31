@@ -25,6 +25,8 @@ STOP = {
     "MG", "ML", "FILM", "COATED", "RELEASE", "PROLONGED", "EXTENDED", "SUSTAINED",
     "DISPERSIBLE", "PVT", "LTD", "LIMITED", "PRIVATE", "PHARMA", "PHARMACEUTICALS",
     "LABORATORIES", "LABS", "HEALTHCARE", "THE", "FOR", "UNIT", "INDIA", "BIOTECH",
+    "PHARMACEUTICAL", "MANUFACTURER", "MANUFACTURERS", "LABORATORY", "LIFESCIENCES",
+    "SCIENCES", "SCIENCE", "CARE", "DRUGS", "REMEDIES", "FORMULATIONS",
 }
 
 
@@ -72,7 +74,12 @@ def agrees(field: str, text: str) -> bool:
         return False
     have = set(tokens(text))
     hits = sum(1 for t in want if t in have or any(weighted_distance(t, h, 1) <= 1 for h in have if abs(len(t) - len(h)) <= 1))
-    return hits >= max(1, round(len(want) * 0.5))
+    if hits >= max(1, round(len(want) * 0.5)):
+        return True
+    # Brand names: the first word of a product / manufacturer is usually the brand.
+    lead = want[0]
+    return len(lead) >= 5 and (lead in have or any(
+        len(h) >= 5 and abs(len(lead) - len(h)) <= 1 and weighted_distance(lead, h, 1) <= 0.6 for h in have))
 
 
 class Ledger:

@@ -40,5 +40,19 @@
   "product": "Ambroxol Hydrochloride Syrup",
   "batch": "AS-6367",
   "expected": "batch-only"
+ },
+ {
+  "id": "pack7",
+  "file": "demo/pack7.jpg",
+  "product": "Azithromycin Tablets IP 500 mg",
+  "batch": "AZ2207",
+  "expected": "unlisted-expired"
+ },
+ {
+  "id": "pack8",
+  "file": "demo/pack8.jpg",
+  "product": "Paracetamol Tablets IP 650 mg",
+  "batch": "T60093",
+  "expected": "flagged"
  }
 ]

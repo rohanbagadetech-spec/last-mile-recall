@@ -48,3 +48,10 @@ summary{cursor:pointer;font-weight:600}
 .foot{position:fixed;bottom:0;left:0;right:0;background:#14202b;color:#fff;text-align:center;font-size:12.5px;padding:10px 12px}
 .toast{position:fixed;left:50%;bottom:56px;transform:translateX(-50%);background:#14202b;color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;z-index:9}
 pre.ocr{white-space:pre-wrap;font-size:12px;background:#fff;border:1px solid var(--line);border-radius:8px;padding:8px;max-height:150px;overflow:auto}
+.rules{background:#ffffffb0;border-radius:10px;padding:10px 12px;margin:8px 0;font-size:14px}
+.rules .rtitle{margin:0 0 6px;font-weight:700;font-size:14px}
+.rules ul{list-style:none;margin:0;padding:0}.rules li{padding:3px 0}
+.rules li.bad b{color:var(--red)}.rules li.warn b{color:var(--amber)}.rules li.ok b{color:var(--green)}
+.rules .paid{display:flex;gap:8px;align-items:center;margin-top:8px;font-size:14px;flex-wrap:wrap}
+.rules .paid input{width:110px;font-size:16px;padding:6px 8px;border:1px solid var(--line);border-radius:8px}
+details.more summary{font-weight:500;font-size:14px;color:var(--muted)}

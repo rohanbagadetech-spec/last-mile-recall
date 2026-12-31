@@ -29,7 +29,9 @@ INCURSION 2027 · Final Hour (Open Innovation) · **FH-2** · Team **Chole Bhatu
 1. **Scan** a strip, bottle or carton with the camera (or type the batch in).
 2. **Read:** on-device OCR pulls out the batch number, product, manufacturer and dates. No image leaves the phone.
 3. **Check offline** against a ledger of every CDSCO-flagged batch, stored on the phone.
-4. **Verdict + voice**, with the next step:
+4. **Label checks:** expiry passed, impossible mfg/expiry dates, price charged above the printed MRP, and mandatory label details missing (batch, mfg date, expiry, manufacturer, MRP, Mfg. Lic. No.).
+5. **Same-product look-up:** when the batch is NOT LISTED, it shows whether other batches of the same product name are on alerts.
+6. **Verdict + voice**, with the next step:
 
 | Verdict | When | What the user should do |
 |---|---|---|
@@ -49,14 +51,17 @@ All numbers are reproducible: `python eval/eval_matcher.py` writes [`eval/result
 |---|---|
 | Ledger | **6,954** flagged batches from CDSCO NSQ/spurious alerts, Jan 2019 to Sep 2026 |
 | Ledger size | `ledger.json` 216 KB gzipped · `ledger.db` 1.2 MB SQLite |
-| 1,000 real flagged batches with one simulated OCR slip (O/0, I/1, S/5, B/8…) | Exact lookup still flags **0%** · our matcher flags **99.8%** (94.4% as a full MATCH) |
+| 1,000 real flagged batches with one simulated OCR slip (O/0, I/1, S/5, B/8…) | Exact lookup still flags **0%** · our matcher flags **99.8%** (94.2% as a full MATCH) |
 | 1,000 unlisted batch codes of the same shape | **0.6%** flagged as NEAR MATCH · **0%** false MATCH |
 | Must-show demo, airplane mode: 5 packs (2 flagged, 3 not listed) | **5/5 correct** (MATCH, MATCH, NOT LISTED ×3) |
-| Bonus pack: flagged batch no. on a different product | NEAR MATCH (batch alone is never a MATCH) |
-| Median time to verdict, photo → OCR → verdict, offline (laptop browser) | **~256 ms** (matcher alone: a few ms) |
-| 10 batches checked by hand in CDSCO PDFs vs by scan | [TEAM TO MEASURE] |
+| Bonus pack 6: flagged batch no. on a different product | NEAR MATCH (batch alone is never a MATCH) |
+| Pack 7: expired carton, batch not on any alert | NOT LISTED + label check **Expired** |
+| Pack 8: foil-strip style label with a real Aug 2026 flagged batch | **MATCH** |
+| Median time to verdict, photo → OCR → verdict, offline (laptop browser, 8 demo packs) | **~0.5 s** (matcher alone: a few ms) |
 
-Demo pack labels are mock labels in [`web/demo/`](web/demo). Packs 1-2 carry real flagged batch numbers from the Sep 2026 CDSCO alert; packs 3-5 carry invented batch numbers that are not on any list.
+Demo pack labels are mock labels in [`web/demo/`](web/demo). Packs 1-2 carry real flagged batch numbers from the Sep 2026 CDSCO alert and pack 8 one from the Aug 2026 alert; packs 3-5 and 7 carry invented batch numbers that are not on any list.
+
+**Trying it on a real pack:** a strip from your own medicine cabinet will almost always come back **NOT LISTED**. That is the correct answer: only a few thousand batches out of crores are ever flagged. The label checks (expiry, MRP, missing details) and the same-product look-up still run on it. To see a MATCH by typing, open *Type it in instead* and enter batch `T60093`, product `Paracetamol Tablets IP 650 mg`, manufacturer `Zenith Drugs`.
 
 ## How it works
 
@@ -70,6 +75,10 @@ Demo pack labels are mock labels in [`web/demo/`](web/demo). Packs 1-2 carry rea
 - **96%** of batch codes in the ledger contain look-alike characters, so plain OCR + exact search would miss them.
 
 **Fewer false alarms.** The same batch number can appear under two or more manufacturers, so a MATCH needs batch **+ product + manufacturer** to agree. 422 codes are only 1-4 characters (e.g. `02`), so they only ever give NEAR MATCH.
+
+**Reading real labels.** [`extractFields`](web/matcher.js) finds the batch after any of `B.No.`, `B. No:`, `Batch No.`, `BATCH`, `Lot No.`, `BN`, including OCR slips such as `8.No` and `B.N0`, cuts codes glued to the next field (`B.NO.CS4521MFG.06/25`), skips `Mfg. Lic. No.`, and reads dates as `06/2025`, `06-25`, `JUN.2025` or `JUN 25`. Before OCR the photo is resized, turned greyscale and contrast-stretched; if no batch label is found it re-reads in sparse-text mode and then tries the photo turned 90° both ways.
+
+**Label checks.** [`ruleChecks`](web/matcher.js) flags an expiry that has passed (or is within 2 months), a mfg date in the future or after expiry, a price charged above the printed MRP, and any of batch, mfg date, expiry, manufacturer, MRP or Mfg. Lic. No. (Drugs Rules 1945, Rule 96) missing from the photo. These sit under the CDSCO verdict and never change it.
 
 **Offline.** A service worker caches the app, the ledger and the OCR engine on first visit. After that the check works in airplane mode.
 
@@ -114,7 +123,8 @@ docs/       architecture diagram, screenshots
 
 - NOT LISTED only means the batch is not on an alert we hold. An unlisted batch can still be substandard.
 - Alerts lag testing by weeks, so a very recent failure may not be in the ledger yet.
-- OCR struggles with foil glare and curved strips; NEAR MATCH plus an editable batch field handles that.
+- OCR struggles with foil glare, curved strips and embossed batch codes; NEAR MATCH plus an editable batch field handles that.
+- The MRP check compares the price charged with the MRP printed on the pack. It does not check NPPA ceiling prices.
 - Prototype, not a medical device.
 
 ## Roadmap
