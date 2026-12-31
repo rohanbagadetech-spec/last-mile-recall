@@ -1,8 +1,8 @@
 // Caches the whole app, the ledger and the OCR engine so checks work in airplane mode.
-const CACHE = "lmr-v1";
+const CACHE = "lmr-v2"; // bump on every release so phones pick up the new app
 const ASSETS = [
   "./", "index.html", "style.css", "app.js", "matcher.js", "ledger.json", "manifest.json", "icon.svg",
-  "demo/packs.json", "demo/pack1.jpg", "demo/pack2.jpg", "demo/pack3.jpg", "demo/pack4.jpg", "demo/pack5.jpg", "demo/pack6.jpg",
+  "demo/packs.json", "demo/pack1.jpg", "demo/pack2.jpg", "demo/pack3.jpg", "demo/pack4.jpg", "demo/pack5.jpg", "demo/pack6.jpg", "demo/pack7.jpg", "demo/pack8.jpg",
   "vendor/tesseract/tesseract.min.js", "vendor/tesseract/worker.min.js",
   "vendor/tesseract/core/tesseract-core-lstm.wasm.js", "vendor/tesseract/core/tesseract-core-simd-lstm.wasm.js",
   "vendor/tesseract/core/tesseract-core-lstm.js", "vendor/tesseract/core/tesseract-core-simd-lstm.js",

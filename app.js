@@ -1,4 +1,4 @@
-import { Ledger, extractFields } from "./matcher.js";
+import { Ledger, extractFields, ruleChecks, productHits } from "./matcher.js";
 
 const $ = (id) => document.getElementById(id);
 const I18N = {
@@ -23,6 +23,19 @@ const I18N = {
     quarantine: "🚫 Quarantine", report: "📝 Report", speak: "🔊 Speak", time: (ms) => `Verdict in ${ms} ms · no internet used`,
     noBatch: "Couldn't find a batch number on this photo. Type it below.", added: "Added to quarantine log",
     copied: "Complaint text copied. Paste it into your state drug controller's complaint page.", empty: "Nothing quarantined yet.",
+    fExp: "Expiry (MM/YYYY)", fMrp: "Printed MRP (₹)", fPaid: "Price charged (₹)", more: "More details (optional)",
+    typeHelp: "Type the batch number exactly as printed after B.No. / Batch / Lot. Product and manufacturer make a MATCH possible.",
+    rulesTitle: "Label checks", paidLbl: "Price charged ₹", guessNote: "No \"B.No.\" label found, so this code was picked from the photo. Check it against the pack and edit it if needed.",
+    rotate: "↻ Rotate & re-read",
+    r_expired: "Expired", r_expSoon: "Expires within 2 months", r_expOk: "Expiry date not passed", r_mfgFuture: "Mfg date is in the future",
+    r_expBeforeMfg: "Expiry is before the mfg date", r_overMrp: "Charged above printed MRP", r_mrpOk: "Price within printed MRP",
+    r_expUnread: "Expiry could not be read, check it by eye", r_missing: "Not found on the label", r_complete: "Batch, dates, manufacturer, MRP and licence no. all found",
+    f_batch: "batch no.", f_mfg: "mfg date", f_exp: "expiry", f_manufacturer: "manufacturer", f_mrp: "MRP", f_licence: "Mfg. Lic. No.",
+    missingHint: "(may be on another side of the pack: photograph it too)",
+    phTitle: "Same product on CDSCO alerts", phNone: "No batch of this product name is on the CDSCO alerts we hold.",
+    phSome: (n) => `${n.toLocaleString("en-IN")} other batch${n === 1 ? "" : "es"} of this product name ${n === 1 ? "is" : "are"} on CDSCO alerts. Your batch number is not one of them.`,
+    phNoBatch: (n) => `${n.toLocaleString("en-IN")} batch${n === 1 ? "" : "es"} of this product name ${n === 1 ? "is" : "are"} on CDSCO alerts. Enter the batch number to check yours.`,
+    needBatch: "Enter the batch number (printed after B.No. / Batch / Lot) to check it against CDSCO alerts.",
     spoken: { MATCH: "Match. This batch is on a government alert. Do not sell it.", "NEAR MATCH": "Near match. Please check the batch number by eye.", "NOT LISTED": "Not listed. This batch is not on any alert. This does not mean it is safe." },
   },
   hi: {
@@ -46,6 +59,19 @@ const I18N = {
     quarantine: "🚫 क्वारंटीन", report: "📝 रिपोर्ट", speak: "🔊 सुनें", time: (ms) => `${ms} ms में नतीजा · इंटरनेट नहीं लगा`,
     noBatch: "फ़ोटो में बैच नंबर नहीं मिला। नीचे टाइप करें।", added: "क्वारंटीन लॉग में जोड़ा गया",
     copied: "शिकायत का टेक्स्ट कॉपी हो गया। राज्य ड्रग कंट्रोलर के शिकायत पेज पर पेस्ट करें।", empty: "अभी कुछ क्वारंटीन नहीं हुआ।",
+    fExp: "समाप्ति (MM/YYYY)", fMrp: "छपा MRP (₹)", fPaid: "लिया गया दाम (₹)", more: "और जानकारी (वैकल्पिक)",
+    typeHelp: "B.No. / Batch / Lot के बाद छपा बैच नंबर वैसा ही टाइप करें। दवा और निर्माता डालने पर ही मैच संभव है।",
+    rulesTitle: "लेबल जाँच", paidLbl: "लिया गया दाम ₹", guessNote: "\"B.No.\" लेबल नहीं मिला, इसलिए यह कोड फ़ोटो से चुना गया। पैक से मिलाएँ और ज़रूरत हो तो बदलें।",
+    rotate: "↻ घुमाकर फिर पढ़ें",
+    r_expired: "एक्सपायर हो चुकी", r_expSoon: "2 महीने में एक्सपायर", r_expOk: "समाप्ति तिथि नहीं निकली", r_mfgFuture: "निर्माण तिथि भविष्य की है",
+    r_expBeforeMfg: "समाप्ति तिथि निर्माण से पहले", r_overMrp: "छपे MRP से ज़्यादा दाम", r_mrpOk: "दाम MRP के भीतर",
+    r_expUnread: "समाप्ति तिथि पढ़ी नहीं गई, आँख से जाँचें", r_missing: "लेबल पर नहीं मिला", r_complete: "बैच, तिथियाँ, निर्माता, MRP और लाइसेंस नंबर सब मिले",
+    f_batch: "बैच नंबर", f_mfg: "निर्माण तिथि", f_exp: "समाप्ति", f_manufacturer: "निर्माता", f_mrp: "MRP", f_licence: "लाइसेंस नंबर",
+    missingHint: "(पैक की दूसरी तरफ़ हो सकता है: उसकी भी फ़ोटो लें)",
+    phTitle: "यही दवा CDSCO अलर्ट में", phNone: "इस नाम की दवा का कोई बैच हमारे CDSCO अलर्ट में नहीं है।",
+    phSome: (n) => `इस नाम की दवा के ${n.toLocaleString("en-IN")} दूसरे बैच CDSCO अलर्ट में हैं। आपका बैच नंबर उनमें नहीं है।`,
+    phNoBatch: (n) => `इस नाम की दवा के ${n.toLocaleString("en-IN")} बैच CDSCO अलर्ट में हैं। अपना बैच जाँचने के लिए बैच नंबर डालें।`,
+    needBatch: "CDSCO अलर्ट से जाँचने के लिए बैच नंबर (B.No. / Batch / Lot के बाद छपा) डालें।",
     spoken: { MATCH: "मैच। यह बैच सरकारी अलर्ट में है। इसे न बेचें।", "NEAR MATCH": "लगभग मैच। कृपया बैच नंबर आँख से जाँचें।", "NOT LISTED": "सूची में नहीं। यह बैच किसी अलर्ट में नहीं है। इसका मतलब यह नहीं कि दवा सुरक्षित है।" },
   },
   mr: {
@@ -69,6 +95,19 @@ const I18N = {
     quarantine: "🚫 क्वारंटाइन", report: "📝 तक्रार", speak: "🔊 ऐका", time: (ms) => `${ms} ms मध्ये निकाल · इंटरनेट वापरले नाही`,
     noBatch: "फोटोमध्ये बॅच नंबर सापडला नाही. खाली टाइप करा.", added: "क्वारंटाइन लॉगमध्ये जोडले",
     copied: "तक्रारीचा मजकूर कॉपी झाला. राज्य ड्रग कंट्रोलरच्या तक्रार पेजवर पेस्ट करा.", empty: "अजून काहीही क्वारंटाइन नाही.",
+    fExp: "मुदत (MM/YYYY)", fMrp: "छापलेली MRP (₹)", fPaid: "घेतलेली किंमत (₹)", more: "अधिक माहिती (ऐच्छिक)",
+    typeHelp: "B.No. / Batch / Lot नंतर छापलेला बॅच नंबर जसाच्या तसा टाइप करा. औषध आणि उत्पादक दिल्यावरच मॅच शक्य आहे.",
+    rulesTitle: "लेबल तपासणी", paidLbl: "घेतलेली किंमत ₹", guessNote: "\"B.No.\" लेबल सापडले नाही, म्हणून हा कोड फोटोतून निवडला. पॅकशी जुळवा आणि गरज असल्यास बदला.",
+    rotate: "↻ फिरवून पुन्हा वाचा",
+    r_expired: "मुदत संपली", r_expSoon: "2 महिन्यांत मुदत संपते", r_expOk: "मुदत संपलेली नाही", r_mfgFuture: "उत्पादन तारीख भविष्यातील आहे",
+    r_expBeforeMfg: "मुदत उत्पादनाच्या आधी", r_overMrp: "छापलेल्या MRP पेक्षा जास्त किंमत", r_mrpOk: "किंमत MRP च्या आत",
+    r_expUnread: "मुदत वाचता आली नाही, डोळ्यांनी तपासा", r_missing: "लेबलवर सापडले नाही", r_complete: "बॅच, तारखा, उत्पादक, MRP आणि परवाना क्रमांक सर्व सापडले",
+    f_batch: "बॅच नंबर", f_mfg: "उत्पादन तारीख", f_exp: "मुदत", f_manufacturer: "उत्पादक", f_mrp: "MRP", f_licence: "परवाना क्रमांक",
+    missingHint: "(पॅकच्या दुसऱ्या बाजूला असू शकते: त्याचाही फोटो घ्या)",
+    phTitle: "हेच औषध CDSCO अलर्टमध्ये", phNone: "या नावाच्या औषधाची कोणतीही बॅच आमच्याकडील CDSCO अलर्टमध्ये नाही.",
+    phSome: (n) => `या नावाच्या औषधाच्या ${n.toLocaleString("en-IN")} इतर बॅच CDSCO अलर्टमध्ये आहेत. तुमचा बॅच नंबर त्यात नाही.`,
+    phNoBatch: (n) => `या नावाच्या औषधाच्या ${n.toLocaleString("en-IN")} बॅच CDSCO अलर्टमध्ये आहेत. तुमची बॅच तपासण्यासाठी बॅच नंबर टाका.`,
+    needBatch: "CDSCO अलर्टशी तपासण्यासाठी बॅच नंबर (B.No. / Batch / Lot नंतर छापलेला) टाका.",
     spoken: { MATCH: "मॅच. ही बॅच सरकारी अलर्टमध्ये आहे. विकू नका.", "NEAR MATCH": "जवळपास मॅच. कृपया बॅच नंबर डोळ्यांनी तपासा.", "NOT LISTED": "यादीत नाही. ही बॅच कोणत्याही अलर्टमध्ये नाही. याचा अर्थ औषध सुरक्षित आहे असा नाही." },
   },
 };
@@ -131,17 +170,62 @@ function progress(p, label) {
   $("progText").textContent = label;
 }
 
-async function scanImage(src) {
+// Phone photos are big, tilted and low-contrast. Resize, greyscale and stretch contrast before OCR.
+function loadImg(src) { return new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; }); }
+async function prepare(src, rotate = 0) {
+  const img = await loadImg(src);
+  let w = img.naturalWidth, h = img.naturalHeight;
+  const long = Math.max(w, h), target = long > 2200 ? 2200 : long < 1200 ? 1400 : long;
+  const k = target / long; w = Math.round(w * k); h = Math.round(h * k);
+  const c = document.createElement("canvas");
+  const swap = rotate % 180 !== 0;
+  c.width = swap ? h : w; c.height = swap ? w : h;
+  const g = c.getContext("2d", { willReadFrequently: true });
+  g.translate(c.width / 2, c.height / 2); g.rotate((rotate * Math.PI) / 180); g.drawImage(img, -w / 2, -h / 2, w, h);
+  const d = g.getImageData(0, 0, c.width, c.height), p = d.data;
+  const hist = new Uint32Array(256);
+  for (let i = 0; i < p.length; i += 4) { const y = (p[i] * 299 + p[i + 1] * 587 + p[i + 2] * 114) / 1000 | 0; p[i] = y; hist[y]++; }
+  // stretch between the 2nd and 98th percentile (helps foil glare and faded inkjet batch prints)
+  const n = p.length / 4; let lo = 0, hi = 255, acc = 0;
+  for (let v = 0; v < 256; v++) { acc += hist[v]; if (acc > n * 0.02) { lo = v; break; } }
+  acc = 0; for (let v = 255; v >= 0; v--) { acc += hist[v]; if (acc > n * 0.02) { hi = v; break; } }
+  const span = Math.max(1, hi - lo);
+  for (let i = 0; i < p.length; i += 4) { const y = Math.max(0, Math.min(255, ((p[i] - lo) * 255) / span)); p[i] = p[i + 1] = p[i + 2] = y; }
+  g.setTransform(1, 0, 0, 1, 0, 0); g.putImageData(d, 0, 0);
+  return c;
+}
+
+async function ocr(w, canvas, psm) {
+  await w.setParameters({ tessedit_pageseg_mode: psm, preserve_interword_spaces: "1" });
+  const { data } = await w.recognize(canvas, { rotateAuto: true });
+  return data.text || "";
+}
+
+let lastSrc = null, lastRot = 0;
+async function scanImage(src, rotate = 0) {
+  lastSrc = src; lastRot = rotate;
   $("preview").src = src; $("preview").hidden = false;
   $("result").hidden = true;
   const t0 = performance.now();
   progress(0.05, t("ocrLoad"));
   const w = await getWorker();
   progress(0.1, t("ocrRead"));
-  const { data } = await w.recognize(src);
+  const canvas = await prepare(src, rotate);
+  let text = await ocr(w, canvas, "3");          // 3 = auto page layout
+  let f = extractFields(text);
+  if (f.batchHow !== "label") {                   // no "B.No." found: try sparse-text mode, common on strips
+    const text2 = await ocr(w, canvas, "11");
+    const f2 = extractFields(text2);
+    if (f2.batchHow === "label" || (!f.batch && f2.batch)) { text = text2; f = f2; }
+  }
+  if (f.batchHow !== "label" && rotate === 0) {   // photo taken sideways? try the two quarter turns
+    for (const r of [90, 270]) {
+      const t3 = await ocr(w, await prepare(src, r), "3");
+      const f3 = extractFields(t3);
+      if (f3.batchHow === "label") { text = t3; f = f3; lastRot = r; break; }
+    }
+  }
   progress(null);
-  const text = data.text;
-  const f = extractFields(text);
   const res = ledger.check(f.batch, text);
   res.ocrText = text; res.fields = f; res.totalMs = performance.now() - t0; res.source = "scan";
   last = res; renderResult(res, true);
@@ -153,10 +237,16 @@ $("upload").addEventListener("change", onFile);
 
 $("manualForm").addEventListener("submit", (e) => {
   e.preventDefault();
-  const batch = $("mBatch").value, product = $("mProduct").value, mfr = $("mMfr").value;
-  const res = ledger.check(batch, `${product}\n${mfr}`);
-  res.fields = { batch, product, manufacturer: mfr }; res.source = "typed"; res.ocrText = "";
-  res.totalMs = res.ms;
+  const batch = $("mBatch").value.trim(), product = $("mProduct").value.trim(), mfr = $("mMfr").value.trim();
+  const exp = $("mExp").value.trim(), mrp = $("mMrp").value, paid = $("mPaid").value;
+  // Let people paste a whole label line too ("B.No. CS4521 Exp 05/2028"): pull the fields out of it.
+  const parsed = extractFields(`${batch}\n${exp ? "Exp " + exp : ""}`);
+  const bn = parsed.batchHow === "label" ? parsed.batch : batch.toUpperCase().replace(/\s+/g, "");
+  const res = ledger.check(bn, `${product}\n${mfr}`);
+  res.fields = { batch: bn, product, manufacturer: mfr, exp: parsed.exp || exp, expDate: parsed.expDate,
+    mrp: mrp === "" ? null : +mrp };
+  res.paid = paid === "" ? null : +paid;
+  res.source = "typed"; res.ocrText = ""; res.totalMs = res.ms;
   $("preview").hidden = true;
   last = res; renderResult(res, true);
 });
@@ -171,7 +261,7 @@ function renderResult(res, speakNow = false) {
   el.className = "card result " + cls[res.verdict];
   const top = res.candidates[0];
   let html = `<p class="verdict">${esc(t(res.verdict))}</p><p class="vmsg">${esc(t("msg" + res.verdict))}</p>`;
-  if (!res.batch) html = `<p class="vmsg">${esc(t("noBatch"))}</p>`;
+  if (!res.batch) html = `<p class="vmsg">${esc(t(res.source === "typed" ? "needBatch" : "noBatch"))}</p>`;
   html += `<div class="edit"><span>${esc(t("readBatch"))}:</span><input id="batchEdit" value="${esc(res.batch)}"><button class="btn" id="recheck">${esc(t("recheck"))}</button></div>`;
   if (top && res.verdict !== "NOT LISTED") {
     const r = top.row;
@@ -191,22 +281,63 @@ function renderResult(res, speakNow = false) {
       if (res.candidates.length > 1) html += `<ul class="cands">${res.candidates.slice(1).map((c) => `<li>${esc(c.row.batch)} · ${esc(c.row.product)} · ${esc(c.row.manufacturer)}</li>`).join("")}</ul>`;
     }
   }
+  if (res.fields?.batchHow === "guess") html += `<p class="muted">⚠️ ${esc(t("guessNote"))}</p>`;
+  html += renderExtras(res);
   html += `<div class="row">`;
-  if (res.verdict !== "NOT LISTED") html += `<button class="btn danger" id="qBtn">${esc(t("quarantine"))}</button><button class="btn" id="rBtn">${esc(t("report"))}</button>`;
-  html += `<button class="btn" id="sBtn">${esc(t("speak"))}</button></div>`;
+  const labelBad = ruleChecks(res.fields || {}, { paid: res.paid ?? null, typed: res.source === "typed" }).some((c) => c.level === "bad");
+  if (res.verdict !== "NOT LISTED" || labelBad) html += `<button class="btn danger" id="qBtn">${esc(t("quarantine"))}</button><button class="btn" id="rBtn">${esc(t("report"))}</button>`;
+  html += `<button class="btn" id="sBtn">${esc(t("speak"))}</button>`;
+  if (res.source === "scan" && lastSrc) html += `<button class="btn" id="rotBtn">${esc(t("rotate"))}</button>`;
+  html += `</div>`;
   html += `<p class="timing">${esc(t("time")(Math.round(res.totalMs)))}</p>`;
   if (res.ocrText) html += `<details><summary class="muted">OCR text</summary><pre class="ocr">${esc(res.ocrText)}</pre></details>`;
   el.innerHTML = html;
   $("recheck").onclick = () => {
     const ctx = res.ocrText || `${res.fields.product}\n${res.fields.manufacturer}`;
     const r2 = ledger.check($("batchEdit").value, ctx);
-    Object.assign(r2, { ocrText: res.ocrText, fields: res.fields, source: res.source, totalMs: r2.ms });
+    const fields = { ...res.fields, batch: r2.batch, batchHow: "typed" };
+    Object.assign(r2, { ocrText: res.ocrText, fields, source: res.source, totalMs: r2.ms, paid: res.paid });
     last = r2; renderResult(r2, true);
   };
   $("sBtn").onclick = () => speak(res.verdict);
+  if ($("rotBtn")) $("rotBtn").onclick = () => scanImage(lastSrc, (lastRot + 90) % 360);
+  if ($("paidIn")) $("paidIn").onchange = (e) => { res.paid = e.target.value === "" ? null : +e.target.value; renderResult(res); };
   if ($("qBtn")) $("qBtn").onclick = () => quarantine(res);
   if ($("rBtn")) $("rBtn").onclick = () => report(res);
   if (speakNow) { speak(res.verdict); el.scrollIntoView({ behavior: "smooth", block: "start" }); }
+}
+
+// Label rule checks + same-product look-up. Shown under the CDSCO verdict, never instead of it.
+function renderExtras(res) {
+  const f = res.fields || {};
+  let html = "";
+  const checks = ruleChecks(f, { paid: res.paid ?? null, typed: res.source === "typed" });
+  const icon = { bad: "⛔", warn: "⚠️", ok: "✔︎" };
+  if (checks.length || f.mrp != null) {
+  html += `<div class="rules"><p class="rtitle">${esc(t("rulesTitle"))}</p><ul>`;
+  for (const c of checks) {
+    let v = Array.isArray(c.value) ? c.value.map((k) => t("f_" + k)).join(", ") : c.value;
+    if (c.id === "missing" && res.source === "scan") v += " " + t("missingHint");
+    html += `<li class="${c.level}"><span>${icon[c.level]}</span> <b>${esc(t("r_" + c.id))}</b>${v ? ": " + esc(v) : ""}</li>`;
+  }
+  html += `</ul>`;
+  if (f.mrp != null) html += `<label class="paid">${esc(t("paidLbl"))} <input id="paidIn" type="number" min="0" step="0.01" inputmode="decimal" value="${res.paid ?? ""}"> <span class="muted">MRP ₹${esc(f.mrp)}</span></label>`;
+  html += `</div>`;
+  }
+  if (res.verdict === "NOT LISTED" || !res.batch) {
+    const hits = f.product ? productHits(ledger, f.product, f.manufacturer || "") : [];
+    if (f.product) {
+      html += `<div class="rules"><p class="rtitle">${esc(t("phTitle"))}</p>`;
+      if (!hits.length) html += `<p class="muted">${esc(t("phNone"))}</p>`;
+      else {
+        html += `<p class="muted">${esc(t(res.batch ? "phSome" : "phNoBatch")(hits.length))}</p><ul class="cands">`;
+        html += hits.slice(0, 3).map((h) => `<li><b>${esc(h.row.batch)}</b> · ${esc(h.row.product.slice(0, 70))} · ${esc(h.row.manufacturer)} · CDSCO ${esc(monthName(h.row.month))}</li>`).join("");
+        html += `</ul>`;
+      }
+      html += `</div>`;
+    }
+  }
+  return html;
 }
 
 function speak(verdict) {
@@ -228,7 +359,7 @@ function quarantine(res) {
   const log = getLog();
   log.unshift({ at: new Date().toISOString(), verdict: res.verdict, batch: res.batch, product: res.fields.product || r.product,
     manufacturer: res.fields.manufacturer || r.manufacturer, mfg: res.fields.mfg || r.mfg, exp: res.fields.exp || r.exp,
-    alert: r.month ? `CDSCO ${r.month}` : "", reason: r.reason_cat || "" });
+    alert: r.month ? `CDSCO ${r.month}` : "", reason: r.reason_cat || ruleChecks(res.fields || {}, { paid: res.paid ?? null, typed: res.source === "typed" }).filter((c) => c.level === "bad").map((c) => c.id).join(" ") });
   localStorage.setItem(LOG_KEY, JSON.stringify(log));
   renderLog(); toast(t("added"));
 }
