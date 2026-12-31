@@ -17,7 +17,7 @@ CONFUSABLE = {
     "S": "5", "B": "8", "Z": "2", "G": "6",
 }
 LOOKALIKE_COST = 0.3  # substitution cost between look-alike characters
-SHORT_CODE = 4        # codes this short only ever give NEAR MATCH
+SHORT_CODE = 4        # codes this short need an exact hit + product + manufacturer for MATCH
 
 STOP = {
     "TABLETS", "TABLET", "CAPSULES", "CAPSULE", "INJECTION", "SYRUP", "IP", "BP",
@@ -123,6 +123,8 @@ class Ledger:
         best.sort(key=lambda c: (-(c["product_ok"] + c["manufacturer_ok"]), c["distance"]))
         top = best[0]
         lookalike_only = top["distance"] <= 2 * LOOKALIKE_COST + 1e-9 and canon(q) == top["row"]["_c"]
-        if (top["distance"] == 0 or lookalike_only) and top["product_ok"] and top["manufacturer_ok"] and len(q) > SHORT_CODE:
+        # short codes (<= 4 chars) need an exact hit; longer codes also accept look-alike swaps
+        batch_ok = (top["distance"] == 0 or lookalike_only) if len(q) > SHORT_CODE else top["distance"] == 0
+        if batch_ok and top["product_ok"] and top["manufacturer_ok"]:
             return {"verdict": "MATCH", "candidates": best[:5]}
         return {"verdict": "NEAR MATCH", "candidates": best[:5]}

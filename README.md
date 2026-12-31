@@ -5,7 +5,7 @@
 INCURSION 2027 · Final Hour (Open Innovation) · **FH-2** · Team **Chole Bhature**, Vishwakarma University, Pune
 
 **▶ Live demo:** https://rohanbagadetech-spec.github.io/last-mile-recall/ (open once online, then it works in airplane mode)
-· **Demo video:** [ADD LINK]
+· **Demo video (4 min):** https://drive.google.com/file/d/1lKk_kmb_TVa7IkLh_d4bll-4ITdZsZbb/view
 
 <p align="center">
   <img src="docs/screen-match.png" width="230" alt="MATCH verdict">
@@ -36,7 +36,7 @@ INCURSION 2027 · Final Hour (Open Innovation) · **FH-2** · Team **Chole Bhatu
 | Verdict | When | What the user should do |
 |---|---|---|
 | 🟥 **MATCH** | Batch (exact or look-alike) **and** product **and** manufacturer agree with an alert | Don't sell or use it. Quarantine and report. |
-| 🟧 **NEAR MATCH** | One OCR slip away, a very short code (≤ 4 chars), or the batch is flagged but under a different product/manufacturer | Check the printed code and product by eye |
+| 🟧 **NEAR MATCH** | One OCR slip away, a very short code (≤ 4 chars) without an exact batch + product + manufacturer agreement, or the batch is flagged but under a different product/manufacturer | Check the printed code and product by eye |
 | ⬜ **NOT LISTED** | Nothing close in the ledger | Proceed as usual. **This is not a "safe" verdict.** |
 
 > **NOT LISTED ≠ SAFE.** The app never shows "safe" or "verified". It only says whether a batch is on the official alert lists.
@@ -55,11 +55,18 @@ All numbers are reproducible: `python eval/eval_matcher.py` writes [`eval/result
 | 1,000 unlisted batch codes of the same shape | **0.6%** flagged as NEAR MATCH · **0%** false MATCH |
 | Must-show demo, airplane mode: 5 packs (2 flagged, 3 not listed) | **5/5 correct** (MATCH, MATCH, NOT LISTED ×3) |
 | Bonus pack 6: flagged batch no. on a different product | NEAR MATCH (batch alone is never a MATCH) |
+| Real photo: Coldrif syrup bottles (news photo, batch printed on the side) | Brand spotted from the label, flagged batch **SR-13** listed; typing SR-13 + Coldrif + Sresan gives **MATCH** |
 | Pack 7: expired carton, batch not on any alert | NOT LISTED + label check **Expired** |
 | Pack 8: foil-strip style label with a real Aug 2026 flagged batch | **MATCH** |
 | Median time to verdict, photo → OCR → verdict, offline (laptop browser, 8 demo packs) | **~0.5 s** (matcher alone: a few ms) |
 
-Demo pack labels are mock labels in [`web/demo/`](web/demo). Packs 1-2 carry real flagged batch numbers from the Sep 2026 CDSCO alert and pack 8 one from the Aug 2026 alert; packs 3-5 and 7 carry invented batch numbers that are not on any list.
+Demo pack labels are mock labels in [`web/demo/`](web/demo). Packs 1-2 carry real flagged batch numbers from the Sep 2026 CDSCO alert and pack 8 one from the Aug 2026 alert; packs 3-5 and 7 carry invented batch numbers that are not on any list. The last pack is a real photo (see below).
+
+## Real-world example: Coldrif syrup
+
+![Real photo of Coldrif syrup scanned in Last-Mile Recall](docs/real-coldrif.jpg)
+
+Coldrif syrup batch **SR-13** (Sresan Pharmaceutical) was found adulterated with diethylene glycol and recalled in October 2025 after child deaths. The *Real photo* demo pack is a real news photo of the bottles. The batch number is printed on the side label, so OCR can't see it, but the app spots the brand (even when OCR reads `OOLDRIF`) and shows that batch SR-13 of this product is on a CDSCO alert. Typing the batch, product and manufacturer gives a full MATCH.
 
 **Trying it on a real pack:** a strip from your own medicine cabinet will almost always come back **NOT LISTED**. That is the correct answer: only a few thousand batches out of crores are ever flagged. The label checks (expiry, MRP, missing details) and the same-product look-up still run on it. To see a MATCH by typing, open *Type it in instead* and enter batch `T60093`, product `Paracetamol Tablets IP 650 mg`, manufacturer `Zenith Drugs`.
 
@@ -74,9 +81,9 @@ Demo pack labels are mock labels in [`web/demo/`](web/demo). Packs 1-2 carry rea
 - weighted edit distance: a look-alike swap costs 0.3, any other slip costs 1; candidates within one slip are kept;
 - **96%** of batch codes in the ledger contain look-alike characters, so plain OCR + exact search would miss them.
 
-**Fewer false alarms.** The same batch number can appear under two or more manufacturers, so a MATCH needs batch **+ product + manufacturer** to agree. 422 codes are only 1-4 characters (e.g. `02`), so they only ever give NEAR MATCH.
+**Fewer false alarms.** The same batch number can appear under two or more manufacturers, so a MATCH needs batch **+ product + manufacturer** to agree. 422 codes are only 1-4 characters (e.g. `02`, `SR-13`), so they need an exact batch hit **and** product **and** manufacturer to give MATCH; anything less is NEAR MATCH.
 
-**Reading real labels.** [`extractFields`](web/matcher.js) finds the batch after any of `B.No.`, `B. No:`, `Batch No.`, `BATCH`, `Lot No.`, `BN`, including OCR slips such as `8.No` and `B.N0`, cuts codes glued to the next field (`B.NO.CS4521MFG.06/25`), skips `Mfg. Lic. No.`, and reads dates as `06/2025`, `06-25`, `JUN.2025` or `JUN 25`. Before OCR the photo is resized, turned greyscale and contrast-stretched; if no batch label is found it re-reads in sparse-text mode and then tries the photo turned 90° both ways.
+**Reading real labels.** [`extractFields`](web/matcher.js) finds the batch after any of `B.No.`, `B. No:`, `Batch No.`, `BATCH`, `Lot No.`, `BN`, including OCR slips such as `8.No` and `B.N0`, cuts codes glued to the next field (`B.NO.CS4521MFG.06/25`), skips `Mfg. Lic. No.`, and reads dates as `06/2025`, `06-25`, `JUN.2025` or `JUN 25`. Before OCR the photo is resized, turned greyscale and contrast-stretched; if no batch label is found it re-reads in sparse-text mode and then tries the photo turned 90° both ways. [`scanBrand`](web/matcher.js) spots brand names that are rare in the ledger (e.g. COLDRIF), allowing one OCR slip, and adds them to the product check.
 
 **Label checks.** [`ruleChecks`](web/matcher.js) flags an expiry that has passed (or is within 2 months), a mfg date in the future or after expiry, a price charged above the printed MRP, and any of batch, mfg date, expiry, manufacturer, MRP or Mfg. Lic. No. (Drugs Rules 1945, Rule 96) missing from the photo. These sit under the CDSCO verdict and never change it.
 

@@ -8,5 +8,5 @@
   "unlisted_tests": 1000,
   "false_alarm_any_flag_pct": 0.6,
   "false_alarm_match_pct": 0.0,
-  "median_ms_per_check": 38.53
+  "median_ms_per_check": 38.55
 }
